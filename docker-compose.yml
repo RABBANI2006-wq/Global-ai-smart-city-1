@@ -1,0 +1,30 @@
+services:
+  redis: { image: redis:7-alpine, ports: ["6379:6379"] }
+  mongo: { image: mongo:7, ports: ["27017:27017"] }
+  data-service:
+    image: node:20-alpine
+    working_dir: /app
+    volumes: ["./services/data-service:/app"]
+    command: sh -c "npm install && npm start"
+    environment: { PORT: 5001, REDIS_URL: "redis://redis:6379", MONGO_URL: "mongodb://mongo:27017/smartcity" }
+    depends_on: [redis, mongo]
+  chat-service:
+    image: node:20-alpine
+    working_dir: /app
+    volumes: ["./services/chat-service:/app"]
+    command: sh -c "npm install && npm start"
+    environment: { PORT: 5002, DATA_URL: "http://data-service:5001", ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
+  gateway:
+    image: node:20-alpine
+    working_dir: /app
+    volumes: ["./gateway:/app"]
+    command: sh -c "npm install && npm start"
+    environment: { PORT: 4000, DATA_URL: "http://data-service:5001", CHAT_URL: "http://chat-service:5002" }
+    ports: ["4000:4000"]
+  client:
+    image: node:20-alpine
+    working_dir: /app
+    volumes: ["./client:/app"]
+    command: sh -c "npm install && npm run dev -- --host"
+    environment: { GATEWAY: "http://gateway:4000" }
+    ports: ["5173:5173"]
